@@ -2,9 +2,10 @@
 """
 Předá magnet link transmission, je využíváno shellovým scriptem magnet
 """
-import sys
-import os
 import json
+import os
+import sys
+
 import transmissionrpc
 from unidecode import unidecode
 
@@ -27,7 +28,7 @@ password = credentials["password"]
 
 # připojit se k Transmission
 try:
-    tc = transmissionrpc.Client('127.0.0.1', port=9091, user=username, password=password, timeout=30)
+    tc = transmissionrpc.Client('127.0.0.3', port=9091, user=username, password=password, timeout=30)
 
     # přidat magnet link
     torrent = tc.add_torrent(magnet_link)
@@ -45,5 +46,5 @@ try:
 
     print(f"Torrent {torrent.id} ({torrent.name}) byl úspěšně přidán a zpracován.")
 
-except Exception as e:
+except (transmissionrpc.TransmissionError, OSError, KeyError, ValueError) as e:
     print("Nastala chyba: ", e)

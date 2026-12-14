@@ -4,6 +4,7 @@ Stahuje blocklist
 """
 import json
 import os
+
 import transmissionrpc
 
 # Načtení přihlašovacích údajů
@@ -15,7 +16,7 @@ username = credentials["username"]
 password = credentials["password"]
 
 try:
-    tc = transmissionrpc.Client('localhost', port=9091, user=username, password=password)
+    tc = transmissionrpc.Client('127.0.0.3', port=9091, user=username, password=password)
 
     # Get current blocklist
     current_blocklist = tc.get_session().blocklist_size
@@ -38,5 +39,5 @@ try:
 
     print(f"Updated blocklist size: {updated_blocklist}")
 
-except Exception as e:
+except (transmissionrpc.TransmissionError, OSError, KeyError, ValueError) as e:
     print("Nastala chyba: ", e)

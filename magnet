@@ -1,5 +1,6 @@
 #!/bin/bash
-source "${HOME}/PythonEnvs/transmissionrpc-env/bin/activate"
+# Python skriptů z virtuálního prostředí (stejně jako jeho activate).
+export PATH="${HOME}/PythonEnvs/transmissionrpc-env/bin:${PATH}"
 magnet=$(mktemp)
 magnet_tmp=$(mktemp)
 if [[ -z ${*} ]]; then
@@ -11,9 +12,9 @@ if ! (pgrep -f 'transmission'|grep -q .); then
 fi
 
 tr '=' '\n' <"${magnet}"|sed 's/ /%20/g'|sed 's@%3A80%2F@/@g'|sed 's@%3A%2F%2F@://@g'|sed 's@%3A@:@g'|sed 's/&tr//g'|grep 'http\|udp'|while read -r tracker; do
-http_status=$(curl -X POST "https://newtrackon.com/api/add" --compressed \
+http_status="$(curl -X POST "https://newtrackon.com/api/add" --compressed \
  -H "Content-Type: application/x-www-form-urlencoded" \
- -d "new_trackers=${tracker}" -v|& grep '< HTTP/2'|awk '{print $3}')
+ -d "new_trackers=${tracker}" -v|& grep '< HTTP/2'|awk '{print $3}')"
 case ${http_status} in
     204)
         echo "${tracker} přidán do fronty"
@@ -31,21 +32,16 @@ case ${http_status} in
 esac
 done &>/dev/null
 
-trackers=$(curl -Ls -- https://newtrackon.com/api/stable?include_ipv6_only_trackers=1|grep .)
+trackers="$(curl -Ls -- https://newtrackon.com/api/stable?include_ipv6_only_trackers=1|grep .; printf '%s\n' https://tracker.manager.itislove.cz/announce https://tracker.manager.v6.navy/announce)"
 trackers_count="$(echo "${trackers}"|wc -l)"
 paste <(tr -s ' \t\r\n' '_' <"${magnet}"|tr -s '.' '.') <(yes '&tr='|head -n"${trackers_count}") <(echo "${trackers}")|tr -d '\t\n'|sed 's@%3A%2F%2F@://@g'|sed 's@%3A@:@g'|sed 's@%2F@/@g'>"${magnet_tmp}"
-mv "${magnet_tmp}" "${magnet}"
+sed 's/_\&/\&/g' "${magnet_tmp}" > "${magnet}";
+echo ''|tee -a "${magnet}"
+cat "${magnet}"
 
-#printf '# trackery:\n\n'
-# for line in $(cat ${magnet}|tr '&' '\n'|grep 'tr'|cut -f2 -d=|uniq); do printf "${line}\n\n"; done
-#printf '\n\n-----------------------'
-
-# printf '# magnet:\n\n'
 transmission_add_magnet.py "$(<"${magnet}")"
 transmission_prioritizace.py
 (sleep 10; transmission_prioritizace.py) &>/dev/null &
-# printf '\n\n-----------------------'
 
-rm -rf "${magnet}"
-deactivate
+rm -rf "${magnet}" "${magnet_tmp}"
 exit

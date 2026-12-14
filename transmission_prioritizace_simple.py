@@ -4,6 +4,7 @@ Nastavuje prioritu stouborů transmission tak, aby se preferovalo stahování so
 """
 import json
 import os
+
 import transmissionrpc
 
 # Načtení přihlašovacích údajů
@@ -19,9 +20,13 @@ with open(os.path.expanduser("~/.config/transmission/unwanted.json"),
           "r", encoding="utf-8") as file:
     unwanted = json.load(file)["unwanted"]
 
+# Načtení IP adres pro announcování
+with open(os.path.expanduser("~/.config/transmission/settings.json"), "r", encoding="utf-8") as file:
+    settings = json.load(file)
+announce_ips = settings["announce-ip"]
+
 try:
-    #tc = transmissionrpc.Client('localhost', port=9091, user=username, password=password)
-    tc = transmissionrpc.Client('127.0.0.1', port=9091, user=username, password=password, timeout=30)
+    tc = transmissionrpc.Client('127.0.0.3', port=9091, user=username, password=password, timeout=30)
 
     torrents = tc.get_torrents(arguments=['id', 'status', 'peersConnected', 'name'])
     for torrent in torrents:
@@ -63,5 +68,5 @@ try:
 
         print(f"Set file {file_id_to_download} to high priority for torrent {torrent.id} ({torrent.name})")
 
-except Exception as e:
+except (transmissionrpc.TransmissionError, OSError, KeyError, ValueError) as e:
     print("Nastala chyba: ", e)
