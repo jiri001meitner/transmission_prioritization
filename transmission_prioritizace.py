@@ -6,8 +6,15 @@ Modul pro správu a výpis informací o torrentech získaných z Transmission.
 import json
 import os
 import threading
+
 import transmissionrpc
 
+from prioritizace_fronty import (
+    fronta,
+    logika_snizeni_priority,
+    logika_zvyseni_priority,
+    vypsat_torrent_info,
+)
 
 # Načtení přihlašovacích údajů
 with open(os.path.expanduser("~/.config/transmission/pass.json"),
@@ -27,28 +34,6 @@ client = transmissionrpc.Client('localhost', port=9091,
                                 user=username, password=password)
 
 torrents_info = {}
-
-def pridat_torrent_info(tr_id, torrent_data):
-    """
-    Přidá informace o jednom torrentu do slovníku torrents_info.
-    """
-    torrents_info[tr_id] = torrent_data
-
-def vypsat_torrent_info():
-    """
-    Vypíše informace o všech torrentech uložených ve slovníku torrents_info.
-    """
-    for tr_id, info in torrents_info.items():
-        print(f"Torrent ID: {tr_id}")
-        for key, value in info.items():
-            if key != "soubory":
-                print(f"  {key}: {value}")
-        print("  Soubory:")
-        for fname, file_info in info["soubory"].items():
-            print(f"    {fname}:")
-            for file_key, file_value in file_info.items():
-                print(f"      {file_key}: {file_value}")
-        print("")
 
 # Načtení a zpracování torrentů
 torrenty = client.get_torrents()
@@ -104,79 +89,17 @@ if torrenty:
             "uploadRatio": torrent.uploadRatio,
             "soubory": {file["name"]: file for file in soubory_info}
         }
-        pridat_torrent_info(torrent.id, data_torrentu)
+        torrents_info[torrent.id] = data_torrentu
 
-fronta_snizit = []
-fronta_zvysit = []
+# Rozhodnutí o frontách (prioritizace_fronty.py)
+logika_snizeni_priority(torrents_info, unwanted)
+fronta_snizit = fronta(torrents_info, "snizit")
+logika_zvyseni_priority(torrents_info)
+fronta_zvysit = fronta(torrents_info, "zvysit")
 
-def logika_snizeni_priority():
-    """
-    Logika snížení priority
-    """
-    for tr_id, info in torrents_info.items():
-        if info['bandwidthPriority'] == -1:
-            for file_info in info['soubory'].values():
-                file_info['fronta'] = 'preskoceno_snizit'
-            continue
+# Výpis informací o torrentech
+vypsat_torrent_info(torrents_info)
 
-        for file_info in info['soubory'].values():
-            if file_info['fronta'] == 'nezpracovano':
-                if file_info['priority'] == 'low':
-                    file_info['fronta'] = 'preskoceno_snizit'
-                    print(f"Přeskakuji soubor s nízkou prioritou: {file_info['name']}")
-                    continue
-
-                if not file_info['selected']:
-                    file_info['fronta'] = 'snizit'
-                    continue
-
-                if any(file_info['name'].endswith(ext) for ext in unwanted):
-                    file_info['fronta'] = 'snizit'
-                    continue
-
-                if info['status'] != 'downloading':
-                    file_info['fronta'] = 'snizit'
-                    continue
-
-                if file_info['completed'] == file_info['size']:
-                    file_info['fronta'] = 'snizit'
-                    continue
-
-                file_info['fronta'] = 'preskoceno_snizit'
-
-def pridani_do_fronty_snizit():
-    """
-    Přidání souborů do fronty pro snížení priority.
-    """
-    for tr_id, info in torrents_info.items():
-        for file_info in info['soubory'].values():
-            if file_info['fronta'] == 'snizit':
-                fronta_snizit.append((tr_id, file_info['name']))
-
-def logika_zvyseni_priority():
-    """
-    Logika pro zvýšení priority souborů v torrentech.
-    """
-    for tr_id, info in torrents_info.items():
-        if info['progress'] == 100.0:
-            continue
-
-        soubory_ke_zpracovani = [file for file in info['soubory'].values()
-                                 if file['fronta'] == 'preskoceno_snizit'
-                                 and file['completed'] / file['size'] < 1]
-        if soubory_ke_zpracovani:
-            nejvetsi_pomer_stazeni_soubor = max(soubory_ke_zpracovani,
-                                                key=lambda file: file['completed'] / file['size'])
-            nejvetsi_pomer_stazeni_soubor['fronta'] = 'zvysit'
-
-def pridani_do_fronty_zvysit():
-    """
-    Přidání souborů do fronty pro zvýšení priority.
-    """
-    for tr_id, info in torrents_info.items():
-        for file_info in info['soubory'].values():
-            if file_info['fronta'] == 'zvysit':
-                fronta_zvysit.append((tr_id, file_info['name']))
 
 def zadost():
     """
@@ -187,23 +110,6 @@ def zadost():
 #            print(f"Požaduji více peerů: Torrent ID {tr_id}")
             client.reannounce([tr_id])
 
-# Volání funkcí
-logika_snizeni_priority()
-pridani_do_fronty_snizit()
-logika_zvyseni_priority()
-pridani_do_fronty_zvysit()
-
-# Výpis informací o torrentech
-vypsat_torrent_info()
-
-## Výpis front ##
-# print("Fronta snížit prioritu:")
-# for tr_id, fname in fronta_snizit:
-#    print(f"  Torrent ID: {tr_id}, Soubor: {fname}")
-
-# print("Fronta zvýšit prioritu:")
-# for tr_id, fname in fronta_zvysit:
-#     print(f"  Torrent ID: {tr_id}, Soubor: {fname}")
 
 # Změna spuštění front, paralelně vše co je ve frontě snížit a
 # po doběhnutí paralelně vše co je ve frontě zvýšit

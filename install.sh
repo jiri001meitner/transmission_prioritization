@@ -30,7 +30,13 @@ cat <<"EOF"|sed "s@USER@${uzivatel}@"|sed "s@PASSWORD@${heslo}@">~/.config/trans
 EOF
 chmod 0600 ~/.config/transmission/pass.json
 fi
-read -erp "Pokračuj jen když máš povolenou vzdálenou správu na adrese 127.0.0.1 a portu 9091 s autentizaci prostřednictvím jména ${uzivatel} a hesla ${PASSWORD} " -i "Y" continue
+# Údaje z dřívější instalace (pass.json už existoval)
+if [[ -z "${uzivatel:-}" ]]; then
+uzivatel="$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/.config/transmission/pass.json")))["username"])')"
+heslo="$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/.config/transmission/pass.json")))["password"])')"
+fi
+read -erp "Pokračuj jen když máš povolenou vzdálenou správu na adrese 127.0.0.1 a portu 9091 s autentizaci prostřednictvím jména ${uzivatel} a hesla ${heslo} (Y/n): " -i "Y" pokracovat
+[[ "${pokracovat}" == [Yy]* ]] || exit 1
 transmission_session_id()
 {
 base64_auth="$(echo -n "${uzivatel}:${heslo}"|base64)"
