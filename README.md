@@ -10,9 +10,10 @@ adjusting priorities for transmission via python and transmissionrpc
 
 ## instalace
 
-```text
+```bash
 mkdir ~/github -p
-git clone https://github.com/jiri001meitner/transmission_prioritization ~/github/transmission_prioritization
+git clone https://github.com/jiri001meitner/transmission_prioritization \
+  ~/github/transmission_prioritization
 ~/github/transmission_prioritization/install.sh
 ```
 
