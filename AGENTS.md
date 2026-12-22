@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Hlavní a jediný závazný zdroj pravidel pro AI agenty a vývojáře v repozitáři
-**transmission_prioritization** (skripty pro priority stahování v Transmission přes transmissionrpc).
+**transmission_prioritization** (skripty pro priority stahování v Transmission
+přes transmissionrpc).
 
 Soubory `CLAUDE.md`, `COPILOT.md` a `GEMINI.md` jsou pouze symlinky na tento
 soubor. `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `knowledge/` a
@@ -16,7 +17,8 @@ některému skillu, načti jeho `SKILL.md` dřív, než začneš měnit soubory.
 
 ## 2. Ověřování a kontroly
 
-- Změnu skriptu ověř proti běžícímu Transmission s povolenou vzdálenou správou na localhostu.
+- Změnu skriptu ověř proti běžícímu Transmission s povolenou vzdálenou správou
+  na localhostu.
 - Lokálně `scripts/check.sh` (shellcheck, ruff, pylint, limit délky změněných
   souborů); `.githooks/pre-commit` zapni v každém klonu:
   `git config core.hooksPath .githooks`.
